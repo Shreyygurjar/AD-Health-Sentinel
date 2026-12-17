@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AD Health Sentinel — Localhost Ops Console</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <style>
   :root {
     --bg: #0b0f19;
@@ -151,6 +152,21 @@
     cursor: pointer;
   }
   button.send:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ai-markdown h4, .ai-markdown h3 { color: #38bdf8; margin: 12px 0 6px; }
+.ai-markdown p { margin: 6px 0; line-height: 1.5; }
+.ai-markdown ul, .ai-markdown ol { padding-left: 18px; margin: 6px 0; }
+.ai-markdown pre {
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    font-size: 13px;
+    color: #e2e8f0;
+    margin: 8px 0;
+}
+.ai-markdown code { font-family: Consolas, monospace; color: #7dd3fc; }
+.ai-markdown pre code { color: #e2e8f0; }
 </style>
 </head>
 <body>
@@ -225,8 +241,8 @@
   function updateDashboard(data) {
     document.getElementById('last-sync').textContent = data.Timestamp || '--';
     document.getElementById('mode-badge').textContent = data.Mode || 'LIVE';
-    document.getElementById('ai-diagnosis').textContent = data.AutoDiagnosis || 'No diagnosis available.';
-
+   diagEl.classList.add('ai-markdown');
+   diagEl.innerHTML = marked.parse(data.AutoDiagnosis || 'Awaiting telemetry analysis...');
     const dcGrid = document.getElementById('dc-grid');
     if (data.DCStatus && data.DCStatus.length) {
       dcGrid.innerHTML = data.DCStatus.map(dc => {
@@ -293,7 +309,7 @@
         body: JSON.stringify({ prompt })
       });
       const data = await res.json();
-      feed.innerHTML += `<div class="msg ai">${data.reply}</div>`;
+      feed.innerHTML += `<div class="msg ai ai-markdown">${marked.parse(data.reply || '')}</div>`;
     } catch (err) {
       feed.innerHTML += `<div class="msg ai" style="color:#fca5a5;">Failed to reach local backend server.</div>`;
     } finally {

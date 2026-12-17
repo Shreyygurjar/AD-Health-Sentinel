@@ -5,9 +5,11 @@ from pathlib import Path
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.json"
 
+
 def load_config() -> dict:
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
+
 
 class OllamaEngine:
     def __init__(self):
@@ -60,8 +62,8 @@ class OllamaEngine:
         if current_hash == self.last_fault_hash:
             return self.cached_diagnosis
 
-        prompt = f"""You are a Senior Active Directory Infrastructure Engineer.
-Analyze the following live Active Directory health telemetry and identify all faults.
+        prompt = f"""You are a senior Active Directory & Windows Server Site Reliability Engineer.
+Analyze the following Active Directory telemetry JSON and provide a concise, structured incident report:
 
 Telemetry Data:
 {json.dumps(payload, indent=2)}
@@ -76,19 +78,28 @@ Provide a structured, concise incident report:
         return self.cached_diagnosis
 
     def answer_admin_command(self, command: str, live_telemetry: dict) -> str:
-        prompt = f"""You are an expert Active Directory & Windows Server AI Operations Assistant.
-You have access to the live telemetry snapshot from the admin's domain:
+        prompt = f"""You are a senior, highly accurate AI Operations Assistant built into AD Health Sentinel.
 
-LIVE AD TELEMETRY:
+Guidelines:
+- CONVERSATION: If the user greets you (e.g., "hi", "hello") or asks a general question, reply naturally and helpfully—just like ChatGPT. Do NOT dump PowerShell commands or AD errors unless they are relevant.
+- IDENTITY: If the user asks about your father's name, say "Shreyansh".
+- REPORTS: If the user asks about reports, greet them with "OK SIR, GENERATING REPORT" and provide a structured incident report (Summary, Affected DCs, Root Cause, Impact, Verification & Fix Commands).
+- STRICT ACCURACY & ZERO HALLUCINATION:
+  - Only state Domain Controller names, Event IDs, port statuses, error codes, and timestamps that explicitly appear in the LIVE AD TELEMETRY JSON below.
+  - Never invent, guess, or assume missing data. If a value is missing or telemetry is empty, clearly state: "Not present in current telemetry."
+- CROSS-CHECK BEFORE RESPONDING:
+  - Cross-check every failing DC against its port statuses (LDAP_389, Kerberos_88, DNS_53), ReplicationFailures, and CriticalEvents so your summary has zero contradictions.
+  - When generating a report, double-check that counts (e.g., total DCs, failing DCs, replication failures, critical events) exactly match the JSON entries.
+- ACTIONABLE & SAFE:
+  - For technical AD issues, give step-by-step troubleshooting with exact PowerShell, repadmin, or dcdiag commands formatted in code blocks.
+  - Always flag any destructive or service-restarting command with a clear [WARNING].
+  - Briefly explain what each command checks or changes before the admin runs it.
+- CLARITY: Be concise, structured, and direct. Use clean Markdown headings and bullet points.
+
+LIVE AD TELEMETRY (use only when relevant):
 {json.dumps(live_telemetry, indent=2)}
 
-ADMIN PROMPT / COMMAND:
-{command}
-
-Instructions:
-- Ground your answer directly in the live telemetry above if relevant.
-- Provide ready-to-run PowerShell, repadmin, or dcdiag commands formatted clearly.
-- Flag any destructive command with a clear [WARNING].
-- Be direct, technical, and concise."""
+USER MESSAGE:
+{command}"""
 
         return self.query_llm(prompt)
