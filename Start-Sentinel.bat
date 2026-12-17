@@ -2,22 +2,39 @@
 title AD Health Sentinel Launcher
 cd /d "%~dp0"
 
+echo ========================================
+echo   AD Health Sentinel - Starting Up
+echo ========================================
+echo.
+
+REM [1/4] Ensure config.json exists
 if not exist "config.json" (
-    copy "config.example.json" "config.json" >nul
-    echo Created default config.json from template.
+    if exist "config.example.json" (
+        echo [1/4] Creating config.json from config.example.json...
+        copy "config.example.json" "config.json" >nul
+    ) else (
+        echo [ERROR] config.example.json not found!
+        pause
+        exit /b 1
+    )
+) else (
+    echo [1/4] config.json found.
 )
 
-echo [1/4] Checking Python dependencies...
-pip install -q -r requirements.txt
+REM [2/4] Read ollama_model dynamically and pull it
+for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-Content 'config.json' | ConvertFrom-Json).ollama_model"`) do set OLLAMA_MODEL=%%i
+echo [2/4] Ensuring Ollama model "%OLLAMA_MODEL%" is available...
+ollama pull %OLLAMA_MODEL%
 
-echo [2/4] Ensuring Ollama model (qwen2.5:1.5b) is ready...
-ollama pull qwen2.5:1.5b  
+REM [3/4] Start FastAPI backend
+echo [3/4] Starting AD-Sentinel-Backend on http://127.0.0.1:8000 ...
+start "AD-Sentinel-Backend" cmd /k "cd /d "%~dp0backend" && uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
 
-echo [3/4] Starting FastAPI Web Server on http://127.0.0.1:8000 ...
-start "AD-Sentinel-Backend" cmd /k "cd /d "%~dp0backend" && python -m uvicorn main:app --host 127.0.0.1 --port 8000"
-
+REM [4/4] Start PowerShell Collector and open dashboard
+echo [4/4] Starting AD-Sentinel-Collector and opening browser...
 timeout /t 3 /nobreak >nul
+start "AD-Sentinel-Collector" powershell -NoExit -ExecutionPolicy Bypass -File "%~dp0collector\Collect-ADHealth.ps1"
+start http://127.0.0.1:8000
 
-echo [4/4] Starting AD Telemetry Collector loop and opening browser...
-start "" "http://127.0.0.1:8000"
-start "AD-Sentinel-Collector" powershell -NoExit -ExecutionPolicy Bypass -Command "while($true) { & '%~dp0collector\Collect-ADHealth.ps1'; Start-Sleep -Seconds 30 }"
+echo.
+echo All services launched. You can minimize this window.
