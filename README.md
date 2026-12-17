@@ -15,7 +15,7 @@ A local Active Directory health monitoring dashboard powered by FastAPI, PowerSh
 2. Clone the repository and launch:
 
 ```powershell
-git clone [https://github.com/Shreyygurjar/AD-Health-Sentinel.git](https://github.com/Shreyygurjar/AD-Health-Sentinel.git)
+git clone https://github.com/Shreyygurjar/AD-Health-Sentinel.git
 cd AD-Health-Sentinel
 .\Start-Sentinel.bat
 ```
