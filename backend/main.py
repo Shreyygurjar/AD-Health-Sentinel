@@ -1,11 +1,11 @@
+import asyncio
 import csv
 import io
-from fastapi.responses import HTMLResponse, StreamingResponse
 import json
 from pathlib import Path
 from typing import List
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 from ollama_engine import OllamaEngine
 
@@ -55,7 +55,7 @@ async def serve_ui():
 @app.post("/ingest")
 async def ingest_telemetry(payload: dict):
     global latest_state
-    diagnosis = engine.analyze_telemetry(payload)
+    diagnosis = await asyncio.to_thread(engine.analyze_telemetry, payload)
     payload["AutoDiagnosis"] = diagnosis
     latest_state = payload
     await ws_manager.broadcast({"type": "state_update", "data": latest_state})
@@ -66,7 +66,7 @@ class AdminQuery(BaseModel):
 
 @app.post("/ask")
 async def ask_ai(query: AdminQuery):
-    reply = engine.answer_admin_command(query.prompt, latest_state)
+    reply = await asyncio.to_thread(engine.answer_admin_command, query.prompt, latest_state)
     return {"reply": reply}
 
 @app.websocket("/ws")
