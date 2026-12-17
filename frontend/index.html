@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AD Health Sentinel — Localhost Ops Console</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --panel: #111827;
+    --border: #1f2937;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #38bdf8;
+    --ok: #10b981;
+    --err: #ef4444;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; color: var(--accent); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+  .dot.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: #1e293b; color: var(--accent); border: 1px solid #334155; }
+  .meta { font-size: 12px; color: var(--muted); font-family: monospace; }
+
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 18px;
+    padding: 18px 24px;
+    overflow: hidden;
+  }
+  .left-col { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; padding-right: 4px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .card h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .dc-item {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .dc-item.healthy { border-left: 4px solid var(--ok); }
+  .dc-item.unhealthy { border-left: 4px solid var(--err); background: rgba(239, 68, 68, 0.07); }
+  .dc-name { font-family: monospace; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .ports { display: flex; gap: 6px; flex-wrap: wrap; }
+  .port-tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+  .port-ok { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+  .port-bad { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+  .fault-item {
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    border-left: 3px solid var(--err);
+    background: rgba(239, 68, 68, 0.08);
+  }
+  .fault-item.warn { border-left-color: var(--warn); background: rgba(245, 158, 11, 0.08); }
+  .diagnosis-box {
+    white-space: pre-wrap;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #e2e8f0;
+    background: #0f172a;
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid #1e293b;
+  }
+
+  .console-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .console-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .console-header h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ok); }
+  .chat-feed { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .msg { padding: 11px 14px; border-radius: 8px; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; }
+  .msg.ai { background: #1e293b; color: #f1f5f9; align-self: flex-start; max-width: 95%; }
+  .msg.user { background: #0c4a6e; color: #e0f2fe; align-self: flex-end; max-width: 85%; border: 1px solid #0369a1; }
+
+  .quick-bar { padding: 8px 14px; border-top: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; }
+  .quick-btn {
+    background: #1f2937;
+    color: #d1d5db;
+    border: 1px solid #374151;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .quick-btn:hover { background: #374151; color: #fff; }
+
+  form { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border); background: #0f172a; }
+  input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid #374151;
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 13.5px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  button.send {
+    background: #0284c7;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 0 18px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.send:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span id="status-dot" class="dot"></span>
+    <span>AD HEALTH SENTINEL</span>
+    <span id="mode-badge" class="badge">CONNECTING</span>
+  </div>
+  <div class="meta">Last Telemetry Sync: <span id="last-sync">--</span></div>
+</header>
+
+<div class="layout">
+  <div class="left-col">
+    <div class="card">
+      <h2>Domain Controllers & Core Ports</h2>
+      <div id="dc-grid" class="dc-grid">
+        <div style="color:var(--muted);font-size:13px;">Waiting for PowerShell collector...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Failing Health Checks & Critical AD Events</h2>
+      <div id="faults-box">
+        <div style="color:var(--muted);font-size:13px;">No faults reported yet.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="color:var(--accent);">Automated Local AI Root Cause Analysis</h2>
+      <div id="ai-diagnosis" class="diagnosis-box">Awaiting telemetry analysis...</div>
+    </div>
+  </div>
+
+  <div class="console-card">
+    <div class="console-header">
+      <h2>Interactive AI Ops Console</h2>
+      <span style="font-size:11px;color:var(--muted);">Ollama Local LLM</span>
+    </div>
+
+    <div id="chat-feed" class="chat-feed">
+      <div class="msg ai">Ready. Ask me about any failing Domain Controller, Event ID, replication error, or request a PowerShell / repadmin diagnostic script.</div>
+    </div>
+
+    <div class="quick-bar">
+      <a href="/export/csv" class="quick-btn" style="text-decoration:none; color:#38bdf8; border-color:#0284c7;">Download CSV Report</a>
+      <button class="quick-btn" onclick="sendPreset('Explain the exact root cause of all currently failing checks.')">Explain Current Faults</button>
+      <button class="quick-btn" onclick="sendPreset('Give me step-by-step repadmin and dcdiag commands to fix these issues.')">Generate Fix Commands</button>
+      <button class="quick-btn" onclick="sendPreset('Write a read-only PowerShell script to verify DNS SRV records and SYSVOL replication.')">Verify DNS & SYSVOL Script</button>
+    </div>
+
+    <form id="cmd-form">
+      <input id="cmd-input" type="text" placeholder="Type a question or command for the AI..." required />
+      <button id="send-btn" class="send" type="submit">Send</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const ws = new WebSocket(`ws://${window.location.host}/ws`);
+  const dot = document.getElementById('status-dot');
+
+  ws.onopen = () => dot.classList.add('live');
+  ws.onclose = () => dot.classList.remove('live');
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'state_update') updateDashboard(msg.data);
+  };
+
+  function updateDashboard(data) {
+    document.getElementById('last-sync').textContent = data.Timestamp || '--';
+    document.getElementById('mode-badge').textContent = data.Mode || 'LIVE';
+    document.getElementById('ai-diagnosis').textContent = data.AutoDiagnosis || 'No diagnosis available.';
+
+    const dcGrid = document.getElementById('dc-grid');
+    if (data.DCStatus && data.DCStatus.length) {
+      dcGrid.innerHTML = data.DCStatus.map(dc => {
+        const allOk = dc.LDAP_389 && dc.Kerberos_88 && dc.DNS_53;
+        return `
+          <div class="dc-item ${allOk ? 'healthy' : 'unhealthy'}">
+            <div class="dc-name">${dc.DC}</div>
+            <div class="ports">
+              <span class="port-tag ${dc.LDAP_389 ? 'port-ok' : 'port-bad'}">LDAP:389 ${dc.LDAP_389 ? 'OK' : 'FAIL'}</span>
+              <span class="port-tag ${dc.Kerberos_88 ? 'port-ok' : 'port-bad'}">KRB:88 ${dc.Kerberos_88 ? 'OK' : 'FAIL'}</span>
+              <span class="port-tag ${dc.DNS_53 ? 'port-ok' : 'port-bad'}">DNS:53 ${dc.DNS_53 ? 'OK' : 'FAIL'}</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    const faultsBox = document.getElementById('faults-box');
+    const items = [];
+
+    (data.ReplicationFailures || []).forEach(r => {
+      items.push(`<div class="fault-item"><strong>[REPLICATION FAILURE]</strong> ${r.Server} ⇄ ${r.Partner}<br>Error: <code>${r.LastError}</code> | Failures: ${r.FailureCount} (Since ${r.FirstFailureTime})</div>`);
+    });
+
+    (data.DiagnosticChecks || []).forEach(d => {
+      if (d.Status && !d.Status.startsWith('Passed')) {
+        items.push(`<div class="fault-item"><strong>[DCDIAG FAIL - ${d.DC}]</strong> ${d.Test}: ${d.Status}</div>`);
+      }
+    });
+
+    (data.CriticalEvents || []).forEach(ev => {
+      items.push(`<div class="fault-item warn"><strong>[Event ${ev.Id} | ${ev.DC}]</strong> (${ev.ProviderName})<br>${ev.Message}</div>`);
+    });
+
+    faultsBox.innerHTML = items.length
+      ? items.join('')
+      : `<div style="color:var(--ok);font-size:13px;">✔ All replication links, dcdiag checks, and event logs are healthy.</div>`;
+  }
+
+  const form = document.getElementById('cmd-form');
+  const input = document.getElementById('cmd-input');
+  const feed = document.getElementById('chat-feed');
+  const btn = document.getElementById('send-btn');
+
+  function sendPreset(text) {
+    input.value = text;
+    form.dispatchEvent(new Event('submit'));
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const prompt = input.value.trim();
+    if (!prompt) return;
+
+    feed.innerHTML += `<div class="msg user">${prompt}</div>`;
+    input.value = '';
+    btn.disabled = true;
+    btn.textContent = '...';
+    feed.scrollTop = feed.scrollHeight;
+
+    try {
+      const res = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await res.json();
+      feed.innerHTML += `<div class="msg ai">${data.reply}</div>`;
+    } catch (err) {
+      feed.innerHTML += `<div class="msg ai" style="color:#fca5a5;">Failed to reach local backend server.</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Send';
+      feed.scrollTop = feed.scrollHeight;
+    }
+  });
+</script>
+</body>
+</html>

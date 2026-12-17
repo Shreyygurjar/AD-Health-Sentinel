@@ -1,0 +1,11 @@
+{
+  "server_host": "127.0.0.1",
+  "server_port": 8000,
+  "polling_interval_seconds": 30,
+  "ollama_url": "http://127.0.0.1:11434",
+  "ollama_model": "qwen2.5-coder:7b",
+  "mock_mode": false,
+  "auto_discover_dcs": true,
+  "manual_dc_list": [],
+  "event_lookback_minutes": 10
+}
