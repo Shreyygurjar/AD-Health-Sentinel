@@ -1,3 +1,5 @@
+import os
+import subprocess
 import asyncio
 import csv
 import io
@@ -117,3 +119,11 @@ async def export_csv():
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=AD_Health_Report.csv"}
     )       
+@app.post("/shutdown")
+def shutdown_sentinel():
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    stop_script = os.path.join(root_dir, "Stop-Sentinel.bat")
+    if os.path.exists(stop_script):
+        subprocess.Popen(["cmd", "/c", stop_script], creationflags=subprocess.CREATE_NEW_CONSOLE)
+        return {"status": "stopping"}
+    return {"status": "error", "message": "Stop-Sentinel.bat not found"}

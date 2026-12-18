@@ -254,6 +254,7 @@
     <div class="quick-bar">
       <a href="/export/csv" class="quick-btn" style="text-decoration:none; color:#38bdf8; border-color:#0284c7;">Download CSV Report</a>
       <button class="quick-btn" onclick="sendPreset('Explain the exact root cause of all currently failing checks.')">Explain Current Faults</button>
+      <button class="quick-btn" style="color:#fca5a5; border-color:#ef4444;" onclick="stopSentinel()">Stop Sentinel</button>
       <button class="quick-btn" onclick="sendPreset('Give me step-by-step repadmin and dcdiag commands to fix these issues.')">Generate Fix Commands</button>
       <button class="quick-btn" onclick="sendPreset('Write a read-only PowerShell script to verify DNS SRV records and SYSVOL replication.')">Verify DNS & SYSVOL Script</button>
     </div>
@@ -399,6 +400,16 @@
       feed.scrollTop = feed.scrollHeight;
     }
   });
+async function stopSentinel() {
+    if (!confirm("Stop AD Health Sentinel backend and collector?")) return;
+    try {
+      await fetch('/shutdown', { method: 'POST' });
+      document.getElementById('status-dot').classList.remove('live');
+      document.getElementById('mode-badge').textContent = 'STOPPED';
+    } catch (err) {
+      console.error('Shutdown error:', err);
+    }
+  }
 </script>
 </body>
 </html>
