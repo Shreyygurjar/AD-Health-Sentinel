@@ -1,3 +1,4 @@
+from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 import os
 import subprocess
 import asyncio
@@ -7,7 +8,7 @@ import json
 from pathlib import Path
 from typing import List
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, StreamingResponse
+
 from pydantic import BaseModel
 from ollama_engine import OllamaEngine
 
@@ -127,3 +128,7 @@ def shutdown_sentinel():
         subprocess.Popen(["cmd", "/c", stop_script], creationflags=subprocess.CREATE_NEW_CONSOLE)
         return {"status": "stopping"}
     return {"status": "error", "message": "Stop-Sentinel.bat not found"}
+@app.get("/marked.min.js")
+def get_marked_js():
+    js_path = Path(__file__).parent.parent / "frontend" / "marked.min.js"
+    return FileResponse(js_path, media_type="application/javascript")
