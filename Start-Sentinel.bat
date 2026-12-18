@@ -20,7 +20,14 @@ if not exist "config.json" (
 ) else (
     echo [1/4] config.json found.
 )
-
+REM [1.5/4] Ensure Python dependencies are installed
+python -m pip show fastapi >nul 2>&1
+if errorlevel 1 (
+    echo [Setup] Installing required Python packages from requirements.txt...
+    python -m pip install -r requirements.txt
+) else (
+    echo [Setup] Python dependencies already installed.
+)
 REM [2/4] Read ollama_model dynamically and pull it
 for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-Content 'config.json' | ConvertFrom-Json).ollama_model"`) do set OLLAMA_MODEL=%%i
 echo [2/4] Ensuring Ollama model "%OLLAMA_MODEL%" is available...
