@@ -122,12 +122,23 @@ async def export_csv():
     )       
 @app.post("/shutdown")
 def shutdown_sentinel():
-    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    stop_script = os.path.join(root_dir, "Stop-Sentinel.bat")
-    if os.path.exists(stop_script):
-        subprocess.Popen(["cmd", "/c", stop_script], creationflags=subprocess.CREATE_NEW_CONSOLE)
-        return {"status": "stopping"}
-    return {"status": "error", "message": "Stop-Sentinel.bat not found"}
+    # 1. Stop the PowerShell collector directly
+    subprocess.Popen(
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*Collect-ADHealth.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+        ],
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    # 2. Terminate this backend process (and its tree) after returning 200 OK
+    my_pid = os.getpid()
+    subprocess.Popen(
+        ["cmd", "/c", f"timeout /t 1 /nobreak >nul && taskkill /F /T /PID {my_pid}"],
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    return {"status": "stopping"}
 @app.get("/marked.min.js")
 def get_marked_js():
     js_path = Path(__file__).parent.parent / "frontend" / "marked.min.js"
