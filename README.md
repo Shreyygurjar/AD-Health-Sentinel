@@ -1,6 +1,7 @@
 # AD Health Sentinel
 
 A local Active Directory health monitoring dashboard powered by FastAPI, PowerShell telemetry, and a local Ollama LLM (`qwen3.5:9b`).
+<img width="1912" height="845" alt="Screenshot 2026-12-18 103442" src="https://github.com/user-attachments/assets/1a6a6723-aa59-4502-9384-24d8b17e763d" />
 
 ## Features
 
