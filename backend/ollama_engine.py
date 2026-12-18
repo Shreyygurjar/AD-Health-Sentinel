@@ -28,7 +28,7 @@ class OllamaEngine:
         raw = json.dumps(fault_subset, sort_keys=True)
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
-    def query_llm(self, prompt: str) -> str:
+    def query_llm(self, prompt: str, num_predict: int = 512, num_ctx: int = 4096) -> str:
         cfg = load_config()
         url = f"{cfg['ollama_url'].rstrip('/')}/api/generate"
         try:
@@ -38,7 +38,12 @@ class OllamaEngine:
                     "model": cfg["ollama_model"],
                     "prompt": prompt,
                     "stream": False,
-                    "options": {"temperature": 0.1}
+                    "keep_alive": "30m",
+                    "options": {
+                        "temperature": 0.1,
+                        "num_predict": num_predict,
+                        "num_ctx": num_ctx
+                    }
                 },
                 timeout=90
             )
@@ -68,17 +73,51 @@ Analyze the following Active Directory telemetry JSON and provide a concise, str
 Telemetry Data:
 {json.dumps(payload, indent=2)}
 
+Guidelines:
+- Only cite Domain Controllers, Event IDs, port statuses, error codes, and timestamps explicitly present in the telemetry JSON.
+- Cross-check failing DCs against LDAP_389, Kerberos_88, DNS_53, ReplicationFailures, and CriticalEvents so there are zero contradictions.
+- Flag any destructive or service-restarting command with [WARNING].
+
 Provide a structured, concise incident report:
 1. ROOT CAUSE: Identify the exact failure (DNS, RPC, SYSVOL/DFSR, or unreachable DC) and explain the Event IDs/error codes.
 2. IMPACT: What stops working for end users or other Domain Controllers.
 3. VERIFICATION & FIX COMMANDS: Provide exact, safe PowerShell / repadmin / dcdiag commands the admin should run to verify and fix the issue."""
 
-        self.cached_diagnosis = self.query_llm(prompt)
+        self.cached_diagnosis = self.query_llm(prompt, num_predict=650, num_ctx=4096)
         self.last_fault_hash = current_hash
         return self.cached_diagnosis
 
     def answer_admin_command(self, command: str, live_telemetry: dict) -> str:
-        prompt = f"""You are a senior, highly accurate AI Operations Assistant built into AD Health Sentinel.
+        clean = command.strip().lower()
+
+        # Instant response for simple greetings (0 ms)
+        if clean in {"hi", "hii", "hiii", "hello", "hey", "hi there", "good morning", "good afternoon", "good evening"}:
+            return "Hello! How can I assist you with Active Directory today?"
+
+        # Route troubleshooting, failover, telemetry, and report queries to the DEEP PATH
+        deep_keywords = (
+            "report", "fault", "error", "fail", "failover", "dc", "domain",
+            "dns", "sysvol", "dfsr", "ldap", "kerberos", "replication",
+            "event", "fix", "command", "script", "troubleshoot", "status",
+            "health", "check", "port", "down", "unreachable", "rpc", "netlogon"
+        )
+        needs_telemetry = any(k in clean for k in deep_keywords)
+
+        if not needs_telemetry:
+            # FAST PATH: Tiny prompt, no JSON, short output cap for near-instant answers
+            fast_prompt = f"""You are a senior, helpful AI Operations Assistant built into AD Health Sentinel.
+
+Guidelines:
+- CONVERSATION: Reply naturally, concisely, and helpfully—just like ChatGPT. Do NOT dump PowerShell commands or AD errors unless relevant.
+- IDENTITY: If the user asks about your father's name, say "Shreyansh".
+- CLARITY: Be concise and direct.
+
+USER MESSAGE:
+{command}"""
+            return self.query_llm(fast_prompt, num_predict=200, num_ctx=2048)
+
+        # DEEP PATH: Full telemetry + strict cross-checking for troubleshooting, failovers, and reports
+        deep_prompt = f"""You are a senior, highly accurate AI Operations Assistant built into AD Health Sentinel.
 
 Guidelines:
 - CONVERSATION: If the user greets you (e.g., "hi", "hello") or asks a general question, reply naturally and helpfully—just like ChatGPT. Do NOT dump PowerShell commands or AD errors unless they are relevant.
@@ -102,4 +141,4 @@ LIVE AD TELEMETRY (use only when relevant):
 USER MESSAGE:
 {command}"""
 
-        return self.query_llm(prompt)
+        return self.query_llm(deep_prompt, num_predict=700, num_ctx=4096)
