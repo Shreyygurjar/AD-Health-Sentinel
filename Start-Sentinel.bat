@@ -28,8 +28,7 @@ ollama pull %OLLAMA_MODEL%
 
 REM [3/4] Start FastAPI backend
 echo [3/4] Starting AD-Sentinel-Backend on http://127.0.0.1:8000 ...
-start "AD-Sentinel-Backend" cmd /k "cd /d "%~dp0backend" && uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
-
+start "AD-Sentinel-Backend" cmd /k "cd /d "%~dp0backend" && python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload"
 REM [4/4] Start PowerShell Collector and open dashboard
 echo [4/4] Starting AD-Sentinel-Collector and opening browser...
 timeout /t 3 /nobreak >nul
